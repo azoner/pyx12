@@ -201,6 +201,12 @@ Code        Meaning
 Source: ``X12Reader._parse_segment`` and ``X12Reader.cleanup`` in
 :doc:`api/pyx12/x12file/index`.
 
+A file can hold several interchanges. The 997/999 then carries one TA1 for
+each interchange whose ``ISA14`` is ``1``, in input order, with that
+interchange's ``ISA13``, date and time. In
+`RFI 1687 <https://x12.org/resources/requests-for-interpretation/rfi-1687-multiple-ta1s-interchange>`_
+X12 says the interchange standard allows more than one TA1.
+
 Segments outside a transaction set
 ----------------------------------
 

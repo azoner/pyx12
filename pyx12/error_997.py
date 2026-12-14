@@ -189,11 +189,10 @@ class error_997_visitor(error_visitor.error_visitor):
         self.gs_loop_count = 1
 
         # pdb.set_trace()
-        # TA1 segment
-        err_isa = errh.cur_isa_node
-        if err_isa.ta1_req == "1":
-            # seg = ['TA1', err_isa.isa_trn_set_id, err_isa.orig_date, \
-            #    err_isa.orig_time]
+        # One TA1 per interchange that requested one; X12 RFI 1687 allows several in a response
+        for err_isa in errh.children:
+            if err_isa.ta1_req != "1":
+                continue
             ta1_seg = pyx12.segment.Segment("TA1", "~", "*", ":")
             ta1_seg.append(err_isa.isa_trn_set_id)
             ta1_seg.append(err_isa.orig_date)
