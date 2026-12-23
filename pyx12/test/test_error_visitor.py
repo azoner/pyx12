@@ -1,6 +1,11 @@
 import unittest
+from io import StringIO
 
+import pyx12.error_997
+import pyx12.error_999
+import pyx12.error_handler
 import pyx12.segment
+import pyx12.x12file
 from pyx12.error_visitor import ack_safe, sanitize_ack_segment
 from pyx12.test.test_x12n_document import X12DocumentTestCase
 
@@ -79,3 +84,40 @@ class AckInjection(X12DocumentTestCase):
 
     def test_997_ak4_04_sanitized(self):
         self._test_997("270_4010_ack_injection")
+
+
+class Ta1PerInterchange(unittest.TestCase):
+    """visit_root_post writes one TA1 per interchange that requested one (ISA14 = 1)."""
+
+    def _errh(self, ta1_reqs):
+        isas = "".join(
+            f"ISA*00*          *00*          *ZZ*SEND           *ZZ*RECV           "
+            f"*261215*1200*^*00501*00000000{i}*{req}*P*:~IEA*0*00000000{i}~"
+            for i, req in enumerate(ta1_reqs, start=1)
+        )
+        errh = pyx12.error_handler.err_handler()
+        src = pyx12.x12file.X12Reader(StringIO(isas))
+        for seg in src:
+            if seg.get_seg_id() == "ISA":
+                errh.add_isa_loop(seg, src)
+        return errh
+
+    def _ta1s(self, visitor_cls, ta1_reqs):
+        fd = StringIO()
+        visitor_cls(fd).visit_root_post(self._errh(ta1_reqs))
+        return [line for line in fd.getvalue().split("~\n") if line.startswith("TA1")]
+
+    def test_999_ta1_for_each_requesting_interchange(self):
+        self.assertEqual(
+            self._ta1s(pyx12.error_999.error_999_visitor, ["1", "0", "1"]),
+            ["TA1*000000001*261215*1200*A*000", "TA1*000000003*261215*1200*A*000"],
+        )
+
+    def test_997_ta1_for_each_requesting_interchange(self):
+        self.assertEqual(
+            self._ta1s(pyx12.error_997.error_997_visitor, ["1", "0", "1"]),
+            ["TA1*000000001*261215*1200*A*000", "TA1*000000003*261215*1200*A*000"],
+        )
+
+    def test_no_ta1_when_none_requested(self):
+        self.assertEqual(self._ta1s(pyx12.error_999.error_999_visitor, ["0", "0"]), [])
